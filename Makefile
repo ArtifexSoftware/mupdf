@@ -441,7 +441,7 @@ endif
 
 # --- Examples ---
 
-examples: $(OUT)/example $(OUT)/multi-threaded $(OUT)/storytest $(OUT)/searchtest
+examples: $(OUT)/example $(OUT)/multi-threaded $(OUT)/storytest $(OUT)/searchtest $(OUT)/lockingtest
 
 $(OUT)/example: docs/examples/example.c $(MUPDF_LIB) $(THIRD_LIB)
 	$(LINK_CMD) $(CFLAGS) $(THIRD_LIBS)
@@ -451,6 +451,8 @@ $(OUT)/storytest: docs/examples/storytest.c $(MUPDF_LIB) $(THIRD_LIB)
 	$(LINK_CMD) $(CFLAGS) $(THIRD_LIBS)
 $(OUT)/searchtest: docs/examples/searchtest.c $(MUPDF_LIB) $(THIRD_LIB)
 	$(LINK_CMD) $(CFLAGS) $(THIRD_LIBS)
+$(OUT)/lockingtest: docs/examples/lockingtest.c $(MUPDF_LIB) $(THIRD_LIB) $(THREAD_LIB)
+	$(LINK_CMD) $(CFLAGS) $(THREADING_CFLAGS) $(THREADING_LIBS) $(THIRD_LIBS) $(THREAD_LIB)
 
 # --- DOCUMENTATION ---
 
