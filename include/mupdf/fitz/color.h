@@ -404,7 +404,7 @@ fz_colorspace *fz_device_lab(fz_context *ctx);
 */
 typedef struct fz_default_colorspaces
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_colorspace *gray;
 	fz_colorspace *rgb;
 	fz_colorspace *cmyk;

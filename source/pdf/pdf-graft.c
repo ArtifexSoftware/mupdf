@@ -27,7 +27,7 @@
 
 struct pdf_graft_map
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int len;
 	pdf_document *src;
 	pdf_document *dst;

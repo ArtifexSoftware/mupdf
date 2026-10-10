@@ -1062,7 +1062,7 @@ void *fz_process_opened_pages(fz_context *ctx, fz_document *doc, fz_process_open
 */
 struct fz_page
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_document *doc; /* kept reference to parent document. Guaranteed non-NULL. */
 	int chapter; /* chapter number */
 	int number; /* page number in chapter */
@@ -1098,7 +1098,7 @@ struct fz_page
 */
 struct fz_document
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_document_drop_fn *drop_document;
 	fz_document_needs_password_fn *needs_password;
 	fz_document_authenticate_password_fn *authenticate_password;

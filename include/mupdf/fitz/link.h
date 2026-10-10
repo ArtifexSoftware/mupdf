@@ -75,7 +75,7 @@ static inline fz_location fz_make_location(int chapter, int page)
 */
 typedef struct fz_link
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	struct fz_link *next;
 	fz_rect rect;
 	char *uri;

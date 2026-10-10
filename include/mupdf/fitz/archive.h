@@ -468,7 +468,7 @@ void fz_register_archive_handler(fz_context *ctx, const fz_archive_handler *hand
 
 struct fz_archive
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_stream *file;
 
 	const char *format;

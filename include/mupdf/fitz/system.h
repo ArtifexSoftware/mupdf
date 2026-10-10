@@ -518,4 +518,228 @@ static inline int fz_is_pow2(int a)
 	return (a != 0) && (a & (a-1)) == 0;
 }
 
+/* Clang has a clever __has_builtin. Null that out for other compilers. */
+#ifndef __has_builtin
+#define __has_builtin(X) 0
+#endif
+
+#ifdef FZ_DISABLE_ATOMICS
+/* Option to skip the ifdeffery below */
+#elif (__has_builtin(__atomic_load_n) || (defined(__GNUC__) && !defined(__clang__) && (__GNUC__ * 100 + __GNUC_MINOR__) >= 407))
+#define FZ_HAS_ATOMICS
+#define FZ_ATOMIC(X) volatile X
+
+static inline int8_t
+fz_atomic_read8_imp(volatile int8_t *X)
+{
+	return __atomic_load_n(X, __ATOMIC_SEQ_CST);
+}
+static inline int16_t
+fz_atomic_read16_imp(volatile int16_t *X)
+{
+	return __atomic_load_n(X, __ATOMIC_SEQ_CST);
+}
+static inline int32_t
+fz_atomic_read32_imp(volatile int32_t *X)
+{
+	return __atomic_load_n(X, __ATOMIC_SEQ_CST);
+}
+static inline int64_t
+fz_atomic_read64_imp(volatile int64_t *X)
+{
+	return __atomic_load_n(X, __ATOMIC_SEQ_CST);
+}
+static inline int8_t
+fz_atomic_dec8_imp(volatile int8_t *X)
+{
+	return __atomic_sub_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int8_t
+fz_atomic_inc8_imp(volatile int8_t *X)
+{
+	return __atomic_add_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int16_t
+fz_atomic_dec16_imp(volatile int16_t *X)
+{
+	return __atomic_sub_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int16_t
+fz_atomic_inc16_imp(volatile int16_t *X)
+{
+	return __atomic_add_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int32_t
+fz_atomic_dec32_imp(volatile int32_t *X)
+{
+	return __atomic_sub_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int32_t
+fz_atomic_inc32_imp(volatile int32_t *X)
+{
+	return __atomic_add_fetch(X, 1, __ATOMIC_SEQ_CST);
+}
+static inline int64_t
+fz_atomic_sub64_imp(volatile int64_t *X, int64_t V)
+{
+	return __atomic_sub_fetch(X, V, __ATOMIC_SEQ_CST);
+}
+static inline int64_t
+fz_atomic_add64_imp(volatile int64_t *X, int64_t V)
+{
+	return __atomic_add_fetch(X, V, __ATOMIC_SEQ_CST);
+}
+
+#elif defined(_MSC_VER)
+
+#include <intrin.h>
+
+#define FZ_HAS_ATOMICS
+#define FZ_ATOMIC(X) volatile X
+
+/*
+	Nothing is ever simple with Windows. In general windows
+	provides interlocked intrinsics that begin with _Interlocked.
+	A couple of the 64 bit interlocked operations that we rely on
+	(Or64 and ExchangeAdd64) are not supported as intrinsics on x86.
+	So, to work around this, Windows provides function versions
+	without underscores. In theory, you can include <windows.h> and
+	then call the non-underscore versions, and they'll magically
+	resolve to either the function versions (on x86) or the intrinsic
+	versions (on anything else). BUT... we can't include windows.h
+	here because of typedef clashes.
+
+	The net effect is that we disable use of 64bit atomics in
+	the windows 32bit case.
+*/
+#ifndef _WIN64
+#define FZ_NO_64BIT_INTRINSICS
+#endif
+
+static inline char _InterlockedDecrement8(volatile char *target) {
+	char current_value;
+	char new_value;
+
+	do {
+		// Read the current state of the memory location
+		current_value = *target;
+		new_value = current_value - 1;
+
+		// Attempt to swap in the new value if the memory hasn't changed.
+		// If it changed, _InterlockedCompareExchange8 returns the actual updated value,
+		// and the loop will try again with that new baseline.
+	} while (_InterlockedCompareExchange8(target, new_value, current_value) != current_value);
+
+	// Return the resulting decremented value
+	return new_value;
+}
+static inline char _InterlockedIncrement8(volatile char *target) {
+	char current_value;
+	char new_value;
+
+	do {
+		// Read the current state of the memory location
+		current_value = *target;
+		new_value = current_value + 1;
+
+		// Attempt to swap in the new value if the memory hasn't changed.
+		// If it changed, _InterlockedCompareExchange8 returns the actual updated value,
+		// and the loop will try again with that new baseline.
+	} while (_InterlockedCompareExchange8(target, new_value, current_value) != current_value);
+
+	// Return the resulting incremented value
+	return new_value;
+}
+/* Apparently "Simple reads and writes to properly-aligned 32-bit variables are atomic operations." so
+ * FZ_ATOMIC_READ is very simple. 64bit reads are similarly atomic on 64bit windows. No other variable
+ * sizes are guaranteed to be atomic, hence the InterlockedOr16 trick. */
+static inline int8_t
+fz_atomic_read8_imp(volatile int8_t *X)
+{
+	return _InterlockedOr8((volatile char *)X, 0);
+}
+static inline int16_t
+fz_atomic_read16_imp(volatile int16_t *X)
+{
+	return _InterlockedOr16(X, 0);
+}
+static inline int32_t
+fz_atomic_read32_imp(volatile int32_t *X)
+{
+	/* Aligned read of 32bits is atomic on all windows versions. */
+	return *X;
+}
+#ifndef FZ_NO_64BIT_INTRINSICS
+static inline int64_t
+fz_atomic_read64_imp(volatile int64_t *X)
+{
+	/* Aligned read of 64bits is atomic on windows 64. */
+	return *X;
+}
+#endif
+static inline int8_t
+fz_atomic_dec8_imp(volatile int8_t *X)
+{
+	return _InterlockedDecrement8((volatile char *)X);
+}
+static inline int8_t
+fz_atomic_inc8_imp(volatile int8_t *X)
+{
+	return _InterlockedIncrement8((volatile char *)X);
+}
+static inline int16_t
+fz_atomic_dec16_imp(volatile int16_t *X)
+{
+	return _InterlockedDecrement16(X);
+}
+static inline int16_t
+fz_atomic_inc16_imp(volatile int16_t *X)
+{
+	return _InterlockedIncrement16(X);
+}
+static inline int32_t
+fz_atomic_dec32_imp(volatile int32_t *X)
+{
+	return (int32_t)_InterlockedDecrement((volatile long *)X);
+}
+static inline int32_t
+fz_atomic_inc32_imp(volatile int32_t *X)
+{
+	return (int32_t)_InterlockedIncrement((volatile long *)X);
+}
+#ifndef FZ_NO_64BIT_INTRINSICS
+static inline int64_t
+fz_atomic_sub64_imp(volatile int64_t *X, int64_t v)
+{
+	return (int64_t)_InterlockedExchangeAdd64(X, -v) - v;
+}
+static inline int64_t
+fz_atomic_add64_imp(volatile int64_t *X, int64_t v)
+{
+	return (int64_t)_InterlockedExchangeAdd64(X, v) + v;
+}
+#endif
+#endif
+
+#ifdef FZ_HAS_ATOMICS
+#define FZ_ATOMIC_READ64(X)  fz_atomic_read64_imp(X)
+#define FZ_ATOMIC_READ(X)  fz_atomic_read32_imp(X)
+#define FZ_ATOMIC_READ16(X) fz_atomic_read16_imp(X)
+#define FZ_ATOMIC_READ8(X) fz_atomic_read8_imp(X)
+#define FZ_ATOMIC_DECREMENT(X) fz_atomic_dec32_imp(X)
+#define FZ_ATOMIC_INCREMENT(X) fz_atomic_inc32_imp(X)
+#define FZ_ATOMIC_DECREMENT16(X) fz_atomic_dec16_imp(X)
+#define FZ_ATOMIC_INCREMENT16(X) fz_atomic_inc16_imp(X)
+#define FZ_ATOMIC_DECREMENT8(X) fz_atomic_dec8_imp(X)
+#define FZ_ATOMIC_INCREMENT8(X) fz_atomic_inc8_imp(X)
+#define FZ_ATOMIC_ADD64(X,V) fz_atomic_add64_imp(X,V)
+#define FZ_ATOMIC_SUB64(X,V) fz_atomic_sub64_imp(X,V)
+#else
+#define FZ_ATOMIC(X) X
+// Not atomic, but simplifies calling code
+#define FZ_ATOMIC_READ(X) (*(X))
+#define FZ_ATOMIC_READ16(X) (*(X))
+#define FZ_ATOMIC_READ8(X) (*(X))
+#endif
+
 #endif

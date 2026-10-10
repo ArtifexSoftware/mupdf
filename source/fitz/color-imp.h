@@ -91,7 +91,7 @@ struct fz_color_converter
 
 struct fz_colorspace_context
 {
-	int ctx_refs;
+	FZ_ATOMIC(int refs);
 	fz_colorspace *gray, *rgb, *bgr, *cmyk, *lab;
 	fz_colorspace *ps_gray, *ps_rgb, *ps_bgr, *ps_cmyk;
 #if FZ_ENABLE_ICC

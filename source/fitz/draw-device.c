@@ -2739,7 +2739,7 @@ fz_draw_end_group(fz_context *ctx, fz_device *devp)
 
 typedef struct
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	float ctm[4];
 	int id;
 	int doc_id;

@@ -546,7 +546,7 @@ typedef struct
 typedef struct
 {
 	pdf_pkcs7_signer base;
-	int refs;
+	FZ_ATOMIC(int refs);
 	X509 *x509;
 	EVP_PKEY *pkey;
 } openssl_signer;

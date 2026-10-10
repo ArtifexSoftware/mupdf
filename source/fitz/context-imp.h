@@ -42,7 +42,7 @@ void fz_drop_hyph_context(fz_context *ctx);
 
 struct fz_tuning_context
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_tune_image_decode_fn *image_decode;
 	void *image_decode_arg;
 	fz_tune_image_scale_fn *image_scale;

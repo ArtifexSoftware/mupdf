@@ -56,7 +56,7 @@ typedef enum fz_linejoin
 
 typedef struct fz_stroke_state
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_linecap start_cap, dash_cap, end_cap;
 	fz_linejoin linejoin;
 	float linewidth;

@@ -41,7 +41,7 @@ typedef struct fz_item
 /* Every entry in fz_store is protected by the alloc lock */
 struct fz_store
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 
 	/* Every item in the store is kept in a doubly linked list, ordered
 	 * by usage (so LRU entries are at the end). */
@@ -92,7 +92,7 @@ fz_keep_storable(fz_context *ctx, const fz_storable *sc)
 	 * sanely throughout the code. */
 	fz_storable *s = (fz_storable *)sc;
 	if (s)
-		return fz_keep_imp(ctx, s, &s->refs);
+		return fz_keep_impX(ctx, s, &s->refs);
 	return NULL;
 }
 

@@ -38,7 +38,7 @@
 */
 typedef struct fz_bitmap
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int w, h, stride, n;
 	int xres, yres;
 	unsigned char *samples;

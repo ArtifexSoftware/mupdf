@@ -35,7 +35,7 @@ enum
 
 struct fz_separations
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int num_separations;
 	int controllable;
 	uint32_t state[(2*FZ_MAX_SEPARATIONS + 31) / 32];

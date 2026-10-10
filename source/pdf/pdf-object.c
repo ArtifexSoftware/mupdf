@@ -64,7 +64,7 @@ enum
 
 struct pdf_obj
 {
-	short refs;
+	FZ_ATOMIC(short refs);
 	unsigned char kind;
 	unsigned char flags;
 };
@@ -3216,9 +3216,13 @@ pdf_drop_singleton_obj(fz_context *ctx, pdf_obj *obj)
 	/* See if it's a singleton object. We can only drop if
 	 * it's a singleton object. If not, just exit leaving
 	 * everything unchanged. */
+#ifdef FZ_HAS_ATOMICS
+	drop = FZ_ATOMIC_READ16(&obj->refs) == 1;
+#else
 	fz_lock(ctx, FZ_LOCK_ALLOC);
 	drop = (obj->refs == 1);
 	fz_unlock(ctx, FZ_LOCK_ALLOC);
+#endif
 	if (!drop)
 		return obj;
 
@@ -3242,9 +3246,13 @@ int pdf_obj_is_singleton(fz_context *ctx, pdf_obj *obj)
 {
 	int singleton;
 
+#ifdef FZ_HAS_ATOMICS
+	singleton = FZ_ATOMIC_READ16(&obj->refs) == 1;
+#else
 	fz_lock(ctx, FZ_LOCK_ALLOC);
 	singleton = (obj->refs == 1);
 	fz_unlock(ctx, FZ_LOCK_ALLOC);
+#endif
 
 	return singleton;
 }

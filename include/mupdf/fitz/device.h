@@ -284,7 +284,7 @@ typedef enum fz_metatext
 
 struct fz_device
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int hints;
 	int flags;
 

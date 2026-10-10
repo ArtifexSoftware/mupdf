@@ -148,7 +148,7 @@ fz_file_backed_stream(fz_context *ctx, fz_stream *stream)
 
 struct fz_document_handler_context
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int count;
 	const fz_document_handler *handler[FZ_DOCUMENT_HANDLER_MAX];
 };

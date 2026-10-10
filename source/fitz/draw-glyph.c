@@ -58,7 +58,7 @@ typedef struct fz_glyph_cache_entry
 
 struct fz_glyph_cache
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	size_t total;
 #ifndef NDEBUG
 	int num_evictions;
@@ -144,6 +144,17 @@ fz_drop_glyph_cache_context(fz_context *ctx)
 	if (!ctx || !ctx->glyph_cache)
 		return;
 
+#ifdef FZ_HAS_ATOMICS
+	if (FZ_ATOMIC_DECREMENT(&ctx->glyph_cache->refs) == 0)
+	{
+		/* Probably don't really need this lock, but do_purge expects it. */
+		fz_lock(ctx, FZ_LOCK_GLYPHCACHE);
+		do_purge(ctx);
+		fz_free(ctx, ctx->glyph_cache);
+		ctx->glyph_cache = NULL;
+		fz_unlock(ctx, FZ_LOCK_GLYPHCACHE);
+	}
+#else
 	fz_lock(ctx, FZ_LOCK_GLYPHCACHE);
 	ctx->glyph_cache->refs--;
 	if (ctx->glyph_cache->refs == 0)
@@ -153,14 +164,19 @@ fz_drop_glyph_cache_context(fz_context *ctx)
 		ctx->glyph_cache = NULL;
 	}
 	fz_unlock(ctx, FZ_LOCK_GLYPHCACHE);
+#endif
 }
 
 fz_glyph_cache *
 fz_keep_glyph_cache(fz_context *ctx)
 {
+#ifdef FZ_HAS_ATOMICS
+	FZ_ATOMIC_INCREMENT(&ctx->glyph_cache->refs);
+#else
 	fz_lock(ctx, FZ_LOCK_GLYPHCACHE);
 	ctx->glyph_cache->refs++;
 	fz_unlock(ctx, FZ_LOCK_GLYPHCACHE);
+#endif
 	return ctx->glyph_cache;
 }
 

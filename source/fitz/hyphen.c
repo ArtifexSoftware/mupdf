@@ -54,7 +54,7 @@ extern const unsigned int _binary_hyph_all_zip_size;
 
 struct fz_hyph_context
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_archive *arch;
 	struct fz_hyph_lang *head;
 };

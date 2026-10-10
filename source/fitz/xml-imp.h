@@ -74,7 +74,7 @@ struct fz_xml
 		} node;
 		struct /* up == NULL */
 		{
-			int refs;
+			FZ_ATOMIC(int refs);
 			fz_pool *pool;
 		} doc;
 	} u;

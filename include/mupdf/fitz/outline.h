@@ -139,7 +139,7 @@ void fz_drop_outline_iterator(fz_context *ctx, fz_outline_iterator *iter);
 */
 typedef struct fz_outline
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	char *title;
 	char *uri;
 	fz_location page;

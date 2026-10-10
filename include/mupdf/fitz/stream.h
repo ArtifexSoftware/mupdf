@@ -318,7 +318,7 @@ typedef void (fz_stream_seek_fn)(fz_context *ctx, fz_stream *stm, int64_t offset
 
 struct fz_stream
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int error;
 	int eof;
 	int progressive;

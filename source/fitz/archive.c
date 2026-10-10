@@ -31,7 +31,7 @@ enum
 
 struct fz_archive_handler_context
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int count;
 	const fz_archive_handler *handler[FZ_ARCHIVE_HANDLER_MAX];
 };

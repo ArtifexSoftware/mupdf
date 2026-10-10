@@ -793,7 +793,7 @@ typedef enum fz_ascdesc_source
 
 struct fz_font
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	char name[32];
 	char family[32];
 	fz_buffer *buffer;

@@ -32,7 +32,7 @@
 
 struct fz_style_context
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	char *user_css;
 	int use_document_css;
 };

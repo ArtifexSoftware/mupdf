@@ -294,7 +294,7 @@ float fz_font_descender(fz_context *ctx, fz_font *font)
 
 struct fz_font_context
 {
-	int ctx_refs;
+	FZ_ATOMIC(int refs);
 	FT_Library ftlib;
 	struct FT_MemoryRec_ ftmemory;
 	int ftlib_refs;
@@ -381,7 +381,7 @@ fz_ft_lock_held(fz_context *ctx)
 void fz_new_font_context(fz_context *ctx)
 {
 	ctx->font = fz_malloc_struct(ctx, fz_font_context);
-	ctx->font->ctx_refs = 1;
+	ctx->font->refs = 1;
 	ctx->font->ftlib = NULL;
 	ctx->font->ftlib_refs = 0;
 	ctx->font->load_font = NULL;
@@ -396,7 +396,7 @@ fz_keep_font_context(fz_context *ctx)
 {
 	if (!ctx)
 		return NULL;
-	return fz_keep_imp(ctx, ctx->font, &ctx->font->ctx_refs);
+	return fz_keep_imp(ctx, ctx->font, &ctx->font->refs);
 }
 
 void fz_drop_font_context(fz_context *ctx)
@@ -404,7 +404,7 @@ void fz_drop_font_context(fz_context *ctx)
 	if (!ctx)
 		return;
 
-	if (fz_drop_imp(ctx, ctx->font, &ctx->font->ctx_refs))
+	if (fz_drop_imp(ctx, ctx->font, &ctx->font->refs))
 	{
 		int i;
 

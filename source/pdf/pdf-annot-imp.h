@@ -27,7 +27,7 @@
 
 struct pdf_annot
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 
 	pdf_page *page;
 	pdf_obj *obj;

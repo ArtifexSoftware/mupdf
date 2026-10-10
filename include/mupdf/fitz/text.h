@@ -80,7 +80,7 @@ typedef struct fz_text_span
 
 typedef struct fz_text
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_text_span *head, *tail;
 } fz_text;
 

@@ -25,7 +25,7 @@
 typedef struct
 {
 	pdf_pkcs7_signer base; // Mupdf callbacks
-	int refs;
+	FZ_ATOMIC(int refs);
 	jobject java_signer;
 } java_pkcs7_signer;
 

@@ -346,7 +346,7 @@ typedef struct fz_stext_page_details
 */
 typedef struct fz_stext_page
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_pool *pool;
 	fz_rect mediabox;
 	fz_stext_block *first_block;

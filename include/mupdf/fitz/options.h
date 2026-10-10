@@ -205,7 +205,7 @@ typedef struct fz_option
 } fz_option;
 
 struct fz_options {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_pool *pool;
 	fz_option *head;
 };

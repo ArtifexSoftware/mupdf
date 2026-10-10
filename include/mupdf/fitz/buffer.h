@@ -39,7 +39,7 @@
 */
 typedef struct fz_buffer
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	unsigned char *data;
 	size_t cap, len;
 	int unused_bits;

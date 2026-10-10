@@ -91,7 +91,7 @@ typedef struct fz_compression_params
 */
 typedef struct fz_compressed_buffer
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_compression_params params;
 	fz_buffer *buffer;
 } fz_compressed_buffer;

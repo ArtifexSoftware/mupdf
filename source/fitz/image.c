@@ -56,7 +56,7 @@ struct fz_pixmap_image
 
 typedef struct
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	fz_image *image;
 	int l2factor;
 	fz_irect rect;

@@ -2789,7 +2789,7 @@ fz_html_size(fz_context *ctx, fz_html *html)
 
 /* Magic to make html storable. */
 typedef struct {
-	int refs;
+	FZ_ATOMIC(int refs);
 	void *doc;
 	int chapter_num;
 } fz_html_key;

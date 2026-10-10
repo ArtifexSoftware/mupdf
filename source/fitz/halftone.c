@@ -26,7 +26,7 @@
 
 struct fz_halftone
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 	int n;
 	fz_pixmap *comp[1];
 };

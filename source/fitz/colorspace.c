@@ -59,7 +59,7 @@ void fz_new_colorspace_context(fz_context *ctx)
 	fz_var(ps_cmyk);
 
 	cct = ctx->colorspace = fz_malloc_struct(ctx, fz_colorspace_context);
-	cct->ctx_refs = 1;
+	cct->refs = 1;
 
 	fz_new_icc_context(ctx);
 
@@ -117,7 +117,7 @@ void fz_new_colorspace_context(fz_context *ctx)
 	fz_colorspace_context *cct;
 
 	cct = ctx->colorspace = fz_malloc_struct(ctx, fz_colorspace_context);
-	cct->ctx_refs = 1;
+	cct->refs = 1;
 
 	cct->gray = fz_new_colorspace(ctx, FZ_COLORSPACE_GRAY, FZ_COLORSPACE_IS_DEVICE, 1, "DeviceGray");
 	cct->rgb = fz_new_colorspace(ctx, FZ_COLORSPACE_RGB, FZ_COLORSPACE_IS_DEVICE, 3, "DeviceRGB");
@@ -143,13 +143,13 @@ void fz_disable_icc(fz_context *ctx)
 
 fz_colorspace_context *fz_keep_colorspace_context(fz_context *ctx)
 {
-	fz_keep_imp(ctx, ctx->colorspace, &ctx->colorspace->ctx_refs);
+	fz_keep_imp(ctx, ctx->colorspace, &ctx->colorspace->refs);
 	return ctx->colorspace;
 }
 
 void fz_drop_colorspace_context(fz_context *ctx)
 {
-	if (fz_drop_imp(ctx, ctx->colorspace, &ctx->colorspace->ctx_refs))
+	if (fz_drop_imp(ctx, ctx->colorspace, &ctx->colorspace->refs))
 	{
 		fz_drop_colorspace(ctx, ctx->colorspace->gray);
 		fz_drop_colorspace(ctx, ctx->colorspace->rgb);
@@ -770,7 +770,7 @@ void fz_set_default_output_intent(fz_context *ctx, fz_default_colorspaces *defau
 #if FZ_ENABLE_ICC
 
 typedef struct {
-	int refs;
+	FZ_ATOMIC(int refs);
 	unsigned char src_md5[16];
 	unsigned char dst_md5[16];
 	fz_color_params rend;

@@ -62,7 +62,7 @@ typedef enum
 
 struct fz_path
 {
-	int8_t refs;
+	FZ_ATOMIC(int8_t refs);
 	uint8_t packed;
 	uint8_t only_right_angles;
 	fz_list(unsigned char, cmds);
@@ -74,7 +74,7 @@ struct fz_path
 
 typedef struct
 {
-	int8_t refs;
+	FZ_ATOMIC(int8_t refs);
 	uint8_t packed;
 	uint8_t coords_len;
 	uint8_t cmds_len;
@@ -138,6 +138,11 @@ fz_keep_path(fz_context *ctx, const fz_path *pathc)
 
 	if (path == NULL)
 		return NULL;
+#ifdef FZ_HAS_ATOMICS
+	if (FZ_ATOMIC_READ8(&path->refs) == 1 && path->packed == FZ_PATH_UNPACKED)
+		trimmable = 1;
+	fz_keep_imp8_locked(ctx, path, &path->refs);
+#else
 	fz_lock(ctx, FZ_LOCK_ALLOC);
 	/* Technically, we should only access ->refs with the lock held,
 	 * so do that here. We can't actually do the trimming here, because
@@ -146,6 +151,7 @@ fz_keep_path(fz_context *ctx, const fz_path *pathc)
 		trimmable = 1;
 	fz_keep_imp8_locked(ctx, path, &path->refs);
 	fz_unlock(ctx, FZ_LOCK_ALLOC);
+#endif
 
 	/* This is thread safe, because we know that the only person
 	 * holding a reference to this thread is us. */
@@ -1557,7 +1563,7 @@ fz_keep_stroke_state(fz_context *ctx, const fz_stroke_state *strokec)
 		return NULL;
 
 	/* -2 is the magic number we use when we have stroke states stored on the stack */
-	if (stroke->refs == -2)
+	if (FZ_ATOMIC_READ(&stroke->refs) == -2)
 		return fz_clone_stroke_state(ctx, stroke);
 
 	return fz_keep_imp(ctx, stroke, &stroke->refs);
@@ -1689,10 +1695,13 @@ fz_unshare_stroke_state_with_dash_len(fz_context *ctx, fz_stroke_state *shared, 
 	int single;
 	fz_stroke_state *unshared;
 
+#ifdef FZ_HAS_ATOMICS
+	single = FZ_ATOMIC_READ(&shared->refs) == 1;
+#else
 	fz_lock(ctx, FZ_LOCK_ALLOC);
 	single = (shared->refs == 1);
 	fz_unlock(ctx, FZ_LOCK_ALLOC);
-
+#endif
 	if (single && len == shared->dash_len)
 		return shared;
 

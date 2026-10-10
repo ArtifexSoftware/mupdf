@@ -55,7 +55,7 @@ typedef enum pdf_processor_requirements
 
 struct pdf_processor
 {
-	int refs;
+	FZ_ATOMIC(int refs);
 
 	int closed;
 
