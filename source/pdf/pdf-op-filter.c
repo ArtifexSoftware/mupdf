@@ -962,7 +962,7 @@ update_mcid(fz_context *ctx, pdf_sanitize_processor *p)
  * *inc = The number of bytes to skip to step over the next character (unless
  * we hit the end).
  */
-static void
+static fz_matrix
 filter_string_to_segment(fz_context *ctx, pdf_sanitize_processor *p, unsigned char *buf, size_t len, size_t *pos, int *inc)
 {
 	filter_gstate *gstate = p->gstate;
@@ -977,6 +977,8 @@ filter_string_to_segment(fz_context *ctx, pdf_sanitize_processor *p, unsigned ch
 	while (buf < end)
 	{
 		int uni;
+		/* If we remove this character, the segment ends here. */
+		fz_matrix before = p->tos.tm;
 
 		*inc = pdf_decode_cmap(fontdesc->encoding, buf, end, &cpt);
 		buf += *inc;
@@ -1008,10 +1010,11 @@ filter_string_to_segment(fz_context *ctx, pdf_sanitize_processor *p, unsigned ch
 		 * or not), we consider any MCIDs that are in effect. */
 		mcid_char(ctx, p, uni, remove);
 		if (remove)
-			return;
+			return before;
 		*pos += *inc;
 		*inc = 0;
 	}
+	return p->tos.tm;
 }
 
 static int
@@ -1026,7 +1029,7 @@ filter_string_in_segments(fz_context *ctx, pdf_sanitize_processor *p, unsigned c
 		int inc;
 		size_t start = j;
 		fz_matrix initial_tm = p->tos.tm;
-		filter_string_to_segment(ctx, p, buf, len, &j, &inc);
+		fz_matrix seg_end = filter_string_to_segment(ctx, p, buf, len, &j, &inc);
 		/* Send start..j as a segment, and then if we haven't reached the end,
 		 * skip a single char, j+inc bytes. */
 		if (start != j)
@@ -1043,8 +1046,10 @@ filter_string_in_segments(fz_context *ctx, pdf_sanitize_processor *p, unsigned c
 				filter_flush(ctx, p, FLUSH_ALL | stroke);
 			first = 0;
 			send_segment(ctx, p, buf+start, j-start, obj);
+			/* sent_tm is updated to be only as far as we actually reached. */
+			p->sent_tm = seg_end;
+			/* p->tos.tm is updated to be where our caller thinks we reached. */
 			p->tos.tm = new_tm;
-			p->sent_tm = p->tos.tm;
 		}
 		j += inc;
 	}
