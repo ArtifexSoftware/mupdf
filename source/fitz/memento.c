@@ -232,6 +232,15 @@ windows_fprintf(FILE *file, const char *fmt, ...)
 #define MEMENTO_HAS_FORK
 #endif
 
+#ifdef __APPLE__
+#if __APPLE__
+#include "TargetConditionals.h"
+#if TARGET_OS_IPHONE
+#define MEMENTO_LACKS_SYSTEM
+#endif
+#endif
+#endif
+
 #if defined(_DLL) && defined(_MSC_VER)
 #define MEMENTO_CRT_SPEC __declspec(dllimport)
 #else
@@ -2794,10 +2803,14 @@ static int squeeze(void)
             if (tm.tv_nsec > 999999999)
                 tm.tv_nsec = 999999999;
             if (timeout <= 0) {
+#ifdef MEMENTO_LACKS_SYSTEM
+                fprintf(stderr, "Child is taking a long time to die, but I can't do anything about it.\n");
+#else
                 char text[32];
                 fprintf(stderr, "Child is taking a long time to die. Killing it.\n");
                 sprintf(text, "kill %d", pid);
                 system(text);
+#endif
                 break;
             }
         }
