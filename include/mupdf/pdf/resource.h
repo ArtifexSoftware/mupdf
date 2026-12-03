@@ -141,6 +141,8 @@ fz_image *pdf_load_image(fz_context *ctx, pdf_document *doc, pdf_obj *obj);
 
 pdf_obj *pdf_add_image(fz_context *ctx, pdf_document *doc, fz_image *image);
 
+pdf_obj *pdf_add_image_scalable(fz_context *ctx, pdf_document *doc, fz_image *image, fz_matrix *ctm);
+
 pdf_obj *pdf_add_colorspace(fz_context *ctx, pdf_document *doc, fz_colorspace *cs);
 
 typedef struct pdf_pattern

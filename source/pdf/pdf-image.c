@@ -543,6 +543,12 @@ pdf_jbig2_stream_from_file(fz_context *ctx, fz_buffer *input, fz_jbig2_globals *
 pdf_obj *
 pdf_add_image(fz_context *ctx, pdf_document *doc, fz_image *image)
 {
+	return pdf_add_image_scalable(ctx, doc, image, NULL);
+}
+
+pdf_obj *
+pdf_add_image_scalable(fz_context *ctx, pdf_document *doc, fz_image *image, fz_matrix *ctm)
+{
 	fz_pixmap *pixmap = NULL;
 	pdf_obj *imobj = NULL;
 	pdf_obj *dp;
@@ -706,7 +712,7 @@ pdf_add_image(fz_context *ctx, pdf_document *doc, fz_image *image)
 		{
 unknown_compression:
 
-			pixmap = fz_get_pixmap_from_image(ctx, image, NULL, NULL, NULL, NULL);
+			pixmap = fz_get_pixmap_from_image(ctx, image, NULL, ctm, NULL, NULL);
 			n = pixmap->n - pixmap->alpha - pixmap->s; /* number of colorants */
 			if (n == 0)
 				n = 1; /* treat pixmaps with only alpha or spots as grayscale */
