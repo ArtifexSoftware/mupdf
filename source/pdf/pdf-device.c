@@ -22,6 +22,7 @@
 
 #include "mupdf/fitz.h"
 #include "mupdf/pdf.h"
+#include "mupdf/ucdn.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -512,6 +513,104 @@ pdf_dev_pop(fz_context *ctx, pdf_device *pdev)
 	return arg;
 }
 
+/* Compare the position of a char (i > 0) with the previous one to
+ * see if it's on the same line. */
+static int
+on_same_line(fz_text_span *span, int i, fz_matrix inv_trm)
+{
+	fz_text_item *it0 = &span->items[i-1];
+	fz_text_item *it = &span->items[i];
+	fz_point d;
+	d.x = it->x - it0->x;
+	d.y = it->y - it0->y;
+	d = fz_transform_vector(d, inv_trm);
+	return fabsf(span->wmode ? d.x : d.y) < 0.5f;
+}
+
+/* Find the end of "word" that starts at index i.
+ * Assumes that i < span->len on entry. */
+static int
+find_word_end(fz_context *ctx, fz_text_span *span, int i, fz_matrix inv_trm)
+{
+	fz_text_item *it = &span->items[i];
+	int word_end = i+1;
+
+	if (fz_is_unicode_whitespace(it->ucs))
+		return word_end;
+
+	while (word_end < span->len &&
+		!fz_is_unicode_whitespace(span->items[word_end].ucs) &&
+		on_same_line(span, word_end, inv_trm))
+		word_end++;
+
+	return word_end;
+}
+
+static int
+word_uses_complex_script(fz_context *ctx, fz_text_span *span, int i, int end)
+{
+	int script;
+
+	for (; i < end; i++)
+	{
+		fz_text_item *it = &span->items[i];
+		if (it->ucs < 0)
+			continue;
+		script = ucdn_get_script(span->items[i].ucs);
+		if (script > UCDN_SCRIPT_CYRILLIC && script != UCDN_SCRIPT_INHERITED && script != UCDN_SCRIPT_UNKNOWN)
+			return 1;
+	}
+
+	return 0;
+}
+
+static int
+word_needs_actualtext(fz_context *ctx, fz_text_span *span, int i, int word_end)
+{
+	int j;
+
+	if (!fz_font_t3_procs(ctx, span->font) && !word_uses_complex_script(ctx, span, i, word_end))
+		return 0;
+
+	for (j = i; j < word_end; ++j)
+		if (span->items[j].ucs >= 0)
+			break;
+	if (j == word_end)
+		/* Every char in this word has no unicode. WTF? No point in doing actualtext. */
+		return 0;
+
+	/* If there is a mismatch between any unicode and its glyph, we need to use actualtext. */
+	for (; i < word_end; ++i)
+		if (span->items[i].gid < 0 || span->items[i].ucs < 0 ||
+			fz_encode_character(ctx, span->font, span->items[i].ucs) != span->items[i].gid)
+			return 1;
+
+	return 0;
+}
+
+static void
+go_tj(fz_context *ctx, fz_buffer *buf, int *in_tj, int target)
+{
+	int current = *in_tj;
+	if (target == current)
+		return;
+	if (target > current)
+	{
+		if (current == 0)
+			fz_append_string(ctx, buf, "[");
+		if (target > 1)
+			fz_append_string(ctx, buf, "<");
+	}
+	else
+	{
+		if (current == 2)
+			fz_append_string(ctx, buf, ">");
+		if (target < 1)
+			fz_append_string(ctx, buf, "]TJ\n");
+	}
+	*in_tj = target;
+}
+
 static void
 pdf_dev_text_span(fz_context *ctx, pdf_device *pdev, fz_text_span *span)
 {
@@ -523,6 +622,8 @@ pdf_dev_text_span(fz_context *ctx, pdf_device *pdev, fz_text_span *span)
 	int enc;
 	int dx, dy;
 	int i;
+	int in_actualtext = 0;
+	int in_tj = 0; /* 0 = No TJ sent. 1 = [ sent, 2 = [< sent. */
 
 	if (span->len == 0)
 		return;
@@ -541,62 +642,104 @@ pdf_dev_text_span(fz_context *ctx, pdf_device *pdev, fz_text_span *span)
 
 	enc = pdev->cid_fonts[gs->font].enc;
 
-	fz_append_printf(ctx, gs->buf, "%M Tm\n[<", &tm);
+	fz_append_printf(ctx, gs->buf, "%M Tm\n", &tm);
 
-	for (i = 0; i < span->len; ++i)
+	for (i = 0; i < span->len;)
 	{
-		fz_text_item *it = &span->items[i];
-		if (enc == ENC_IDENTITY && it->gid < 0)
-			continue;
-		if (enc == ENC_UNICODE && it->ucs < 0)
-			continue;
+		int word_end = find_word_end(ctx, span, i, inv_trm);
+		int need_actualtext = enc == ENC_IDENTITY && word_needs_actualtext(ctx, span, i, word_end);
+		assert(word_end > i && word_end <= span->len);
 
-		/* transform difference from expected pen position into font units. */
-		d.x = it->x - trm.e;
-		d.y = it->y - trm.f;
-		d = fz_transform_vector(d, inv_trm);
-		dx = (int)(d.x * 1000 + (d.x < 0 ? -0.5f : 0.5f));
-		dy = (int)(d.y * 1000 + (d.y < 0 ? -0.5f : 0.5f));
-
-		trm.e = it->x;
-		trm.f = it->y;
-
-		if (dx != 0 || dy != 0)
+		if (in_actualtext)
 		{
-			if (span->wmode == 0 && dy == 0)
-				fz_append_printf(ctx, gs->buf, ">%d<", -dx);
-			else if (span->wmode == 1 && dx == 0)
-				fz_append_printf(ctx, gs->buf, ">%d<", -dy);
-			else
+			go_tj(ctx, gs->buf, &in_tj, 0);
+			fz_append_string(ctx, gs->buf, "EMC\n");
+			in_actualtext = 0;
+		}
+		if (need_actualtext)
+		{
+			int j;
+			go_tj(ctx, gs->buf, &in_tj, 0);
+			fz_append_string(ctx, gs->buf, "/Span<</ActualText<FEFF");
+			in_actualtext = 1;
+			for (j = i; j < word_end; j++)
 			{
-				/* Calculate offset from start of the previous line */
-				tm = fz_concat(inv_tfs, trm);
-				d.x = tm.e - tlm.e;
-				d.y = tm.f - tlm.f;
-				d = fz_transform_vector(d, inv_tm);
-				fz_append_printf(ctx, gs->buf, ">]TJ\n%g %g Td\n[<", d.x, d.y);
-				tlm = tm;
+				int ucs = span->items[j].ucs;
+				if (ucs >= 0 && ucs <= 0xFFFF)
+					fz_append_printf(ctx, gs->buf, "%04x", ucs);
+				else if (ucs >= 0x10000 && ucs <= 0x10FFFF)
+					fz_append_printf(ctx, gs->buf, "%04x%04x",
+						0xD800 + ((ucs - 0x10000) >> 10), 0xDC00 + ((ucs - 0x10000) & 1023));
 			}
+			fz_append_string(ctx, gs->buf, ">>>BDC\n");
 		}
 
-		if (fz_font_t3_procs(ctx, span->font))
-			fz_append_printf(ctx, gs->buf, "%02x", it->gid);
-		else if (enc == ENC_IDENTITY)
-			fz_append_printf(ctx, gs->buf, "%04x", it->gid);
-		else if (enc == ENC_UNICODE)
-			fz_append_printf(ctx, gs->buf, "%04x", it->ucs);
-
-		if (it->gid != -1)
+		for (; i < word_end; ++i)
 		{
-			adv = fz_advance_glyph(ctx, span->font, it->gid, span->wmode);
-			if (span->wmode == 0)
-				trm = fz_pre_translate(trm, adv, 0);
-			else
-				trm = fz_pre_translate(trm, 0, adv);
+			fz_text_item *it = &span->items[i];
+			if (enc == ENC_IDENTITY && it->gid < 0)
+				continue;
+			if (enc == ENC_UNICODE && it->ucs < 0)
+				continue;
+
+			/* transform difference from expected pen position into font units. */
+			d.x = it->x - trm.e;
+			d.y = it->y - trm.f;
+			d = fz_transform_vector(d, inv_trm);
+			dx = (int)(d.x * 1000 + (d.x < 0 ? -0.5f : 0.5f));
+			dy = (int)(d.y * 1000 + (d.y < 0 ? -0.5f : 0.5f));
+
+			trm.e = it->x;
+			trm.f = it->y;
+
+			if (dx != 0 || dy != 0)
+			{
+				if (span->wmode == 0 && dy == 0)
+				{
+					go_tj(ctx, gs->buf, &in_tj, 1);
+					fz_append_printf(ctx, gs->buf, "%d", -dx);
+				}
+				else if (span->wmode == 1 && dx == 0)
+				{
+					go_tj(ctx, gs->buf, &in_tj, 1);
+					fz_append_printf(ctx, gs->buf, "%d", -dy);
+				}
+				else
+				{
+					/* Calculate offset from start of the previous line */
+					tm = fz_concat(inv_tfs, trm);
+					d.x = tm.e - tlm.e;
+					d.y = tm.f - tlm.f;
+					d = fz_transform_vector(d, inv_tm);
+					go_tj(ctx, gs->buf, &in_tj, 0);
+					fz_append_printf(ctx, gs->buf, "%g %g Td\n", d.x, d.y);
+					tlm = tm;
+				}
+			}
+
+			go_tj(ctx, gs->buf, &in_tj, 2);
+
+			if (fz_font_t3_procs(ctx, span->font))
+				fz_append_printf(ctx, gs->buf, "%02x", it->gid);
+			else if (enc == ENC_IDENTITY)
+				fz_append_printf(ctx, gs->buf, "%04x", it->gid);
+			else if (enc == ENC_UNICODE)
+				fz_append_printf(ctx, gs->buf, "%04x", it->ucs);
+
+			if (it->gid != -1)
+			{
+				adv = fz_advance_glyph(ctx, span->font, it->gid, span->wmode);
+				if (span->wmode == 0)
+					trm = fz_pre_translate(trm, adv, 0);
+				else
+					trm = fz_pre_translate(trm, 0, adv);
+			}
 		}
 	}
 
-	fz_append_string(ctx, gs->buf, ">]TJ\n");
+	go_tj(ctx, gs->buf, &in_tj, 0);
+	if (in_actualtext)
+		fz_append_string(ctx, gs->buf, "EMC\n");
 }
 
 static void
