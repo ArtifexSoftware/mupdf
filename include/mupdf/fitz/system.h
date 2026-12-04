@@ -1,4 +1,4 @@
-// Copyright (C) 2004-2025 Artifex Software, Inc.
+// Copyright (C) 2004-2026 Artifex Software, Inc.
 //
 // This file is part of MuPDF.
 //
@@ -353,9 +353,10 @@ int fz_mkdir(char *path);
  *
  * Older compilers don't set __SANITIZE_UNDEFINED__, but we can also
  * check for __SANITIZE_ADDRESS__ since our sanitize build target enables
- * both ASAN and UBSAN.
+ * both ASAN and UBSAN. clang does not define these, instead its relies
+ * on __has_feature.
  */
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_UNDEFINED__)
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_UNDEFINED__) || (defined(__has_feature) && __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer))
 #undef FZ_POINTER_ALIGN_MOD
 #define FZ_POINTER_ALIGN_MOD FZ_MEMORY_BLOCK_ALIGN_MOD
 #endif
