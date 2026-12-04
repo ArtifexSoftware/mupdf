@@ -1379,7 +1379,7 @@ do_extract_within_actualtext(fz_context *ctx, fz_stext_device *dev, fz_text_span
 		}
 		dev->last.clipped = 0;
 
-		if ((size_t)i < z)
+		if ((size_t)(i - start) < z)
 			actualtext += fz_chartorune(&rune, actualtext);
 
 		/* Calculate new pen location and delta */
