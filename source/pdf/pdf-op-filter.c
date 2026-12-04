@@ -778,9 +778,18 @@ filter_show_char(fz_context *ctx, pdf_sanitize_processor *p, int cid, int *unico
 
 		if (fontdesc->wmode == 0)
 		{
-			bbox.x0 = 0;
+			adv = fz_advance_glyph(ctx, fontdesc->font, p->tos.gid, 0);
+			if (adv < 0)
+			{
+				bbox.x0 = adv;
+				bbox.x1 = 0;
+			}
+			else
+			{
+				bbox.x0 = 0;
+				bbox.x1 = adv;
+			}
 			bbox.y0 = fz_font_descender(ctx, fontdesc->font);
-			bbox.x1 = fz_advance_glyph(ctx, fontdesc->font, p->tos.gid, 0);
 			bbox.y1 = fz_font_ascender(ctx, fontdesc->font);
 		}
 		else
@@ -788,8 +797,17 @@ filter_show_char(fz_context *ctx, pdf_sanitize_processor *p, int cid, int *unico
 			fz_rect font_bbox = fz_font_bbox(ctx, fontdesc->font);
 			bbox.x0 = font_bbox.x0;
 			bbox.x1 = font_bbox.x1;
-			bbox.y0 = 0;
-			bbox.y1 = fz_advance_glyph(ctx, fontdesc->font, p->tos.gid, 1);
+			adv = fz_advance_glyph(ctx, fontdesc->font, p->tos.gid, 1);
+			if (adv < 0)
+			{
+				bbox.y0 = adv;
+				bbox.y1 = 0;
+			}
+			else
+			{
+				bbox.y0 = 0;
+				bbox.y1 = adv;
+			}
 		}
 
 		if (p->options->text_filter)
