@@ -33,6 +33,31 @@
 
 #define MAX_USE_DEPTH 100
 
+/*
+	We store a list of 'segment's for the path, but
+	these are not really line segments.
+
+	We store a 0 length segment for each move. Then each
+	successive line segment is just an end point with a len.
+
+	For each segment, x, y is the end of that segment.
+	end is how far along the entire path this segment ends.
+	len is the length of this segment.
+
+	This enables us to binary search for the first segment that
+	has an 'end' starting before the required position.
+*/
+typedef struct
+{
+	float x, y, end, len;
+} svg_text_path_seg;
+
+typedef struct
+{
+	fz_list(svg_text_path_seg, segs);
+	float cur_x, cur_y, sub_x, sub_y, total;
+} svg_text_path;
+
 typedef struct svg_state
 {
 	fz_matrix transform;
@@ -56,6 +81,7 @@ typedef struct svg_state
 	int is_bold;
 	int is_italic;
 	int text_anchor;
+	const svg_text_path *text_path;
 } svg_state;
 
 static void svg_parse_common(fz_context *ctx, svg_document *doc, fz_xml *node, svg_state *state);
@@ -1539,6 +1565,168 @@ svg_load_font(fz_context *ctx, const svg_state *state)
 	}
 }
 
+static void
+svg_text_path_add(fz_context *ctx, svg_text_path *tp, float x, float y)
+{
+	float dx = x - tp->cur_x;
+	float dy = y - tp->cur_y;
+	float len = sqrtf(dx * dx + dy * dy);
+	if (len > 0)
+	{
+		svg_text_path_seg *seg = fz_push_list(ctx, tp->segs);
+		seg->x = x;
+		seg->y = y;
+		seg->len = len;
+		tp->total += len;
+		seg->end = tp->total;
+	}
+	tp->cur_x = x;
+	tp->cur_y = y;
+}
+
+static void
+svg_text_path_moveto(fz_context *ctx, void *arg, float x, float y)
+{
+	svg_text_path *tp = arg;
+	svg_text_path_seg *seg = tp->segs_len > 0 ? &tp->segs[tp->segs_len-1] : NULL;
+	if (seg == NULL || seg->len != 0)
+		seg = fz_push_list(ctx, tp->segs);
+	tp->sub_x = tp->cur_x = seg->x = x;
+	tp->sub_y = tp->cur_y = seg->y = y;
+	seg->len = 0;
+	seg->end = tp->total;
+}
+
+static void
+svg_text_path_lineto(fz_context *ctx, void *arg, float x, float y)
+{
+	svg_text_path_add(ctx, arg, x, y);
+}
+
+static void
+curve_add(fz_context *ctx, svg_text_path *tp, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int depth)
+{
+	float x01, y01, x12, y12, x23, y23;
+	float x0112, y0112, x1223, y1223;
+	float xm, ym;
+	if (--depth == 0)
+	{
+		svg_text_path_add(ctx, tp, x3, y3);
+		return;
+	}
+	x01 = (x0 + x1)/2;
+	y01 = (y0 + y1)/2;
+	x12 = (x1 + x2)/2;
+	y12 = (y1 + y2)/2;
+	x23 = (x2 + x3)/2;
+	y23 = (y2 + y3)/2;
+	x0112 = (x01 + x12)/2;
+	y0112 = (y01 + y12)/2;
+	x1223 = (x12 + x23)/2;
+	y1223 = (y12 + y23)/2;
+	xm = (x0112 + x1223)/2;
+	ym = (y0112 + y1223)/2;
+	curve_add(ctx, tp, x0, y0, x01, y01, x0112, y0112, xm, ym, depth);
+	curve_add(ctx, tp, xm, ym, x1223, y1223, x23, y23, x3, y3, depth);
+}
+
+static void
+svg_text_path_curveto(fz_context *ctx, void *arg, float x1, float y1, float x2, float y2, float x3, float y3)
+{
+	svg_text_path *tp = arg;
+	/* FIXME: For now we use a fixed depth of 4, to give us 16 divisions. */
+	curve_add(ctx, tp, tp->cur_x, tp->cur_y, x1, y1, x2, y2, x3, y3, 4);
+}
+
+static void
+svg_text_path_closepath(fz_context *ctx, void *arg)
+{
+	svg_text_path *tp = arg;
+	svg_text_path_add(ctx, tp, tp->sub_x, tp->sub_y);
+}
+
+static const fz_path_walker svg_text_path_walker = {
+	svg_text_path_moveto,
+	svg_text_path_lineto,
+	svg_text_path_curveto,
+	svg_text_path_closepath,
+};
+
+/* point and unit tangent at distance d along the path; 0 when d is off it */
+static int
+svg_text_path_at(const svg_text_path *tp, float d, float *x, float *y, float *tx, float *ty)
+{
+	int left, right, mid;
+	const svg_text_path_seg *seg;
+	float t;
+
+	if (tp->segs_len == 0 || d < 0 || d > tp->total)
+		return 0;
+
+	if (d <= 0)
+	{
+		seg = &tp->segs[0];
+		*x = seg->x;
+		*y = seg->y;
+		return 1;
+	}
+	if (d >= tp->total)
+	{
+		seg = &tp->segs[tp->segs_len-1];
+		*x = seg->x;
+		*y = seg->y;
+		return 1;
+	}
+
+	/* Binary search for i, where seg[i].end <= d && seg[i+1].end > d */
+	/* left <= i < right. */
+	left = 0;
+	right = tp->segs_len;
+	while (left < right-1)
+	{
+		mid = (left + right)>>1;
+		if (tp->segs[mid].end <= d)
+			left = mid;
+		else
+			right = mid;
+	}
+
+	seg = &tp->segs[left];
+	assert(seg->end <= d && seg[1].end > d);
+	t = (d - seg[0].end) / seg[1].len;
+	*x = seg[0].x + (seg[1].x - seg[0].x) * t;
+	*y = seg[0].y + (seg[1].y - seg[0].y) * t;
+	*tx = (seg[1].x - seg[0].x) / seg[1].len;
+	*ty = (seg[1].y - seg[0].y) / seg[1].len;
+
+	return 1;
+}
+
+/* Like fz_show_string, but trm.e is the distance along the path and each
+ * glyph is rotated to the tangent at its midpoint. */
+static fz_matrix
+svg_show_string_on_path(fz_context *ctx, fz_text *text, fz_font *user_font, fz_matrix trm, const char *s, const svg_text_path *tp)
+{
+	float fs = trm.a;
+	while (*s)
+	{
+		fz_font *font;
+		int ucs, gid;
+		float adv, w, x, y, tx, ty;
+		s += fz_chartorune(&ucs, s);
+		gid = fz_encode_character_with_fallback(ctx, user_font, ucs, 0, FZ_LANG_UNSET, &font);
+		adv = gid >= 0 ? fz_advance_glyph(ctx, font, gid, 0) : 0;
+		w = adv * fs;
+		if (svg_text_path_at(tp, trm.e + w / 2, &x, &y, &tx, &ty))
+		{
+			fz_matrix gm = { fs * tx, fs * ty, fs * ty, -fs * tx, x - tx * w / 2, y - ty * w / 2 };
+			fz_show_glyph_aux(ctx, text, font, gm, adv, gid, ucs, ucs, 0, 0, FZ_BIDI_LTR, FZ_LANG_UNSET);
+		}
+		trm.e += w;
+	}
+	return trm;
+}
+
 static fz_matrix
 svg_run_text_string(fz_context *ctx, fz_device *dev, fz_matrix trm, const char *s, const svg_state *state)
 {
@@ -1562,7 +1750,10 @@ svg_run_text_string(fz_context *ctx, fz_device *dev, fz_matrix trm, const char *
 				trm.e -= (adv.e - trm.e);
 		}
 
-		trm = fz_show_string(ctx, text, font, trm, s, 0, 0, FZ_BIDI_LTR, FZ_LANG_UNSET);
+		if (state->text_path)
+			trm = svg_show_string_on_path(ctx, text, font, trm, s, state->text_path);
+		else
+			trm = fz_show_string(ctx, text, font, trm, s, 0, 0, FZ_BIDI_LTR, FZ_LANG_UNSET);
 
 		switch (state->fill_mat.type)
 		{
@@ -1642,6 +1833,10 @@ svg_run_text(fz_context *ctx, fz_device *dev, svg_document *doc, fz_xml *root, c
 	fz_matrix trm;
 	int cif, cil;
 	char *text;
+	svg_text_path tp = { 0 };
+	fz_path *path = NULL;
+
+	fz_var(path);
 
 	char *x_att = fz_xml_att(root, "x");
 	char *y_att = fz_xml_att(root, "y");
@@ -1657,6 +1852,25 @@ svg_run_text(fz_context *ctx, fz_device *dev, svg_document *doc, fz_xml *root, c
 		trm = fz_scale(local_state.fontsize, -local_state.fontsize);
 		trm.e = x;
 		trm.f = y;
+
+		if (fz_xml_is_tag(root, "textPath"))
+		{
+			char *href_att = fz_xml_att_alt(root, "xlink:href", "href");
+			char *offset_att = fz_xml_att(root, "startOffset");
+			fz_xml *linked = (href_att && href_att[0] == '#') ? fz_tree_lookup(ctx, doc->idmap, href_att + 1) : NULL;
+			char *d_att = linked ? fz_xml_att(linked, "d") : NULL;
+			if (d_att)
+			{
+				path = fz_new_path(ctx);
+				svg_parse_path_data(ctx, path, d_att);
+				fz_walk_path(ctx, path, &svg_text_path_walker, &tp);
+				fz_drop_path(ctx, path);
+				path = NULL;
+				local_state.text_path = &tp;
+				trm.e = offset_att ? svg_parse_length(offset_att, tp.total, local_state.fontsize) : 0;
+				trm.f = 0;
+			}
+		}
 
 		if (x_att) trm.e = svg_parse_length(x_att, local_state.viewbox_w, local_state.fontsize);
 		if (y_att) trm.f = svg_parse_length(y_att, local_state.viewbox_h, local_state.fontsize);
@@ -1682,7 +1896,11 @@ svg_run_text(fz_context *ctx, fz_device *dev, svg_document *doc, fz_xml *root, c
 		}
 	}
 	fz_always(ctx)
+	{
+		fz_drop_path(ctx, path);
+		fz_free(ctx, tp.segs);
 		svg_end_state(ctx, &local_state);
+	}
 	fz_catch(ctx)
 		fz_rethrow(ctx);
 
@@ -1818,6 +2036,7 @@ svg_run_document(fz_context *ctx, svg_document *doc, fz_xml *root, fz_device *de
 	state.is_bold = 0;
 	state.is_italic = 0;
 	state.text_anchor = 0;
+	state.text_path = NULL;
 
 	fz_try(ctx)
 	{
