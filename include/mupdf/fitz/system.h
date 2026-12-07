@@ -353,12 +353,17 @@ int fz_mkdir(char *path);
  *
  * Older compilers don't set __SANITIZE_UNDEFINED__, but we can also
  * check for __SANITIZE_ADDRESS__ since our sanitize build target enables
- * both ASAN and UBSAN. clang does not define these, instead its relies
+ * both ASAN and UBSAN. clang does not define these, instead it relies
  * on __has_feature.
  */
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_UNDEFINED__) || (defined(__has_feature) && __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer))
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_UNDEFINED__)
 #undef FZ_POINTER_ALIGN_MOD
 #define FZ_POINTER_ALIGN_MOD FZ_MEMORY_BLOCK_ALIGN_MOD
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer)
+#undef FZ_POINTER_ALIGN_MOD
+#define FZ_POINTER_ALIGN_MOD FZ_MEMORY_BLOCK_ALIGN_MOD
+#endif
 #endif
 
 #ifdef CLUSTER
