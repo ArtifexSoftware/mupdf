@@ -119,7 +119,8 @@ def declaration_text(
     if expand_typedef and type_.get_typedef_name():
         if verbose: jlib.log( '{type_.get_typedef_name()=}')
         const = 'const ' if type_.is_const_qualified() else ''
-        ret = f'{const}{_make_top_level(type_.get_typedef_name(), top_level)} {name}'
+        volatile = 'volatile ' if type_.is_volatile_qualified() else ''
+        ret = f'{const}{volatile}{_make_top_level(type_.get_typedef_name(), top_level)} {name}'
         if verbose:
             jlib.log( 'returning {ret=}')
         return ret
