@@ -315,10 +315,10 @@ void *Memento_dropRef(void *blk);
 void *Memento_adjustRef(void *blk, int adjust);
 void *Memento_reference(void *blk);
 
-int Memento_checkPointerOrNull(void *blk);
-int Memento_checkBytePointerOrNull(void *blk);
-int Memento_checkShortPointerOrNull(void *blk);
-int Memento_checkIntPointerOrNull(void *blk);
+int Memento_checkPointerOrNull(const volatile void *blk);
+int Memento_checkBytePointerOrNull(const volatile void *blk);
+int Memento_checkShortPointerOrNull(const volatile void *blk);
+int Memento_checkIntPointerOrNull(const volatile void *blk);
 
 void Memento_startLeaking(void);
 void Memento_stopLeaking(void);
