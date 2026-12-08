@@ -26,7 +26,7 @@ static const pdf_range cmap_GB_EUC_V_ranges[] = {
 };
 
 static pdf_cmap cmap_GB_EUC_V = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "GB-EUC-V",
 	/* usecmap */ "GB-EUC-H", NULL,
 	/* wmode */ 1,

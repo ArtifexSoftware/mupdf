@@ -260,7 +260,7 @@ static const pdf_range cmap_ETen_B5_H_ranges[] = {
 };
 
 static pdf_cmap cmap_ETen_B5_H = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "ETen-B5-H",
 	/* usecmap */ "", NULL,
 	/* wmode */ 0,

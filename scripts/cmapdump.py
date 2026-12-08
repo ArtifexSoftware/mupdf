@@ -175,7 +175,7 @@ def dumpcmap(filename):
 		print()
 
 	print("static pdf_cmap cmap_%s = {" % cname)
-	print("\t{ -1, pdf_drop_cmap_imp },")
+	print("\t{ -1, 0, pdf_drop_cmap_imp },")
 	print("\t/* cmapname */ \"%s\"," % cmapname)
 	print("\t/* usecmap */ \"%s\", NULL," % usecmap)
 	print("\t/* wmode */ %d," % wmode)

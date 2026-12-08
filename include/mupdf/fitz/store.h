@@ -71,34 +71,33 @@ typedef int (fz_store_droppable_fn)(fz_context *, fz_storable *);
 	Any storable object should include an fz_storable structure
 	at the start (by convention at least) of their structure.
 	(Unless it starts with an fz_key_storable, see below).
+
+	store_key_refs will be 0 always, unless this is a storable
+	object that can appear in the key of another storable object.
 */
 struct fz_storable {
-	int refs;
+	FZ_ATOMIC(int refs);
+	FZ_ATOMIC(int store_key_refs);
 	fz_store_drop_fn *drop;
 	fz_store_droppable_fn *droppable;
 };
 
 /**
-	Any storable object that can appear in the key of another
-	storable object should include an fz_key_storable structure
-	at the start (by convention at least) of their structure.
+	For readability, we define a separate type for storable
+	objects that appear in the key of another storable object.
 */
-typedef struct fz_key_storable
-{
-	fz_storable storable;
-	short store_key_refs;
-} fz_key_storable;
+typedef struct fz_storable fz_key_storable;
 
 /**
 	Macros to initialise a storable object.
 */
 #define FZ_INIT_STORABLE(S_,RC,DROP) \
-	do { fz_storable *S = &(S_)->storable; S->refs = (RC); \
+	do { fz_storable *S = &(S_)->storable; S->refs = (RC); S->store_key_refs = 0; \
 	S->drop = (DROP); S->droppable = NULL; \
 	} while (0)
 
 #define FZ_INIT_AWKWARD_STORABLE(S_,RC,DROP,DROPPABLE) \
-	do { fz_storable *S = &(S_)->storable; S->refs = (RC); \
+	do { fz_storable *S = &(S_)->storable; S->refs = (RC);  S->store_key_refs = 0; \
 	S->drop = (DROP); S->droppable = (DROPPABLE); \
 	} while (0)
 
@@ -106,8 +105,8 @@ typedef struct fz_key_storable
 	Macro to initialise a key storable object.
 */
 #define FZ_INIT_KEY_STORABLE(KS_,RC,DROP) \
-	do { fz_key_storable *KS = &(KS_)->key_storable; KS->store_key_refs = 0;\
-	FZ_INIT_STORABLE(KS,RC,DROP); \
+	do { fz_key_storable *KS = &(KS_)->key_storable; KS->refs = (RC); KS->store_key_refs = 0; \
+	KS->drop = (DROP); KS->droppable = NULL; \
 	} while (0)
 
 /**

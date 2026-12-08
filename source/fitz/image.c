@@ -30,11 +30,28 @@
 #include <math.h>
 #include <assert.h>
 
+#if defined(FZ_HAS_ATOMICS) && !defined(FZ_NO_64BIT_INTRINSICS)
+#define STORE_ATOMICS
+#endif
+
 /* TODO: here or public? */
 static int
 fz_key_storable_needs_reaping(fz_context *ctx, const fz_key_storable *ks)
 {
-	return ks == NULL ? 0 : (ks->store_key_refs == ks->storable.refs);
+	if (ks == NULL)
+		return 0;
+	/* If we don't have atomics, then we are relying on locking being enough
+	 * to give atomicity. If we do have atomics then we need to be slightly
+	 * more careful to ensure we don't get a race between the two different
+	 * values. */
+#ifdef STORE_ATOMICS
+	{
+		int64_t both = FZ_ATOMIC_READ64((FZ_ATOMIC(int64_t *))&ks->refs);
+		return (int32_t)both == (int32_t)(both>>32);
+	}
+#else
+	return (ks->store_key_refs == ks->refs);
+#endif
 }
 
 #define SANE_DPI 72.0f

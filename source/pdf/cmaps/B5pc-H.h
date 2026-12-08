@@ -253,7 +253,7 @@ static const pdf_range cmap_B5pc_H_ranges[] = {
 };
 
 static pdf_cmap cmap_B5pc_H = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "B5pc-H",
 	/* usecmap */ "", NULL,
 	/* wmode */ 0,

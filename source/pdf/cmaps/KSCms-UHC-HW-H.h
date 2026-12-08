@@ -681,7 +681,7 @@ static const pdf_range cmap_KSCms_UHC_HW_H_ranges[] = {
 };
 
 static pdf_cmap cmap_KSCms_UHC_HW_H = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "KSCms-UHC-HW-H",
 	/* usecmap */ "", NULL,
 	/* wmode */ 0,

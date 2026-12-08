@@ -24,7 +24,7 @@ static const pdf_range cmap_UniKS_UTF16_V_ranges[] = {
 };
 
 static pdf_cmap cmap_UniKS_UTF16_V = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "UniKS-UTF16-V",
 	/* usecmap */ "UniKS-UTF16-H", NULL,
 	/* wmode */ 1,

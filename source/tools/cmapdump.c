@@ -102,7 +102,7 @@ cmapdump_main(int argc, char **argv)
 		}
 
 		printf("static pdf_cmap cmap_%s = {\n", name);
-		printf("\t{ -1, pdf_drop_cmap_imp },\n");
+		printf("\t{ -1, 0, pdf_drop_cmap_imp },\n");
 		printf("\t/* cmapname */ \"%s\",\n", cmap->cmap_name);
 		printf("\t/* usecmap */ \"%s\", NULL,\n", cmap->usecmap_name);
 		printf("\t/* wmode */ %u,\n", cmap->wmode);

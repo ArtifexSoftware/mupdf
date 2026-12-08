@@ -300,7 +300,7 @@ def has_refs( tu, type_):
                                     'fz_colorspace',
                                     'fz_image',
                                     ):
-                                return 'key_storable.storable.refs', 32
+                                return 'key_storable.refs', 32
                             elif key == 'pdf_cmap':
                                 return 'storable.refs', 32
                         else:

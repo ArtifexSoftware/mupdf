@@ -8,7 +8,7 @@ static const pdf_range cmap_GBK_EUC_H_ranges[] = {
 };
 
 static pdf_cmap cmap_GBK_EUC_H = {
-	{ -1, pdf_drop_cmap_imp },
+	{ -1, 0, pdf_drop_cmap_imp },
 	/* cmapname */ "GBK-EUC-H",
 	/* usecmap */ "GBK-X", NULL,
 	/* wmode */ 0,
