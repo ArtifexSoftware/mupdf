@@ -441,7 +441,10 @@ endif
 
 # --- Examples ---
 
-examples: $(OUT)/example $(OUT)/multi-threaded $(OUT)/storytest $(OUT)/searchtest $(OUT)/lockingtest $(OUT)/lockingtest2
+examples: $(OUT)/example $(OUT)/multi-threaded $(OUT)/searchtest $(OUT)/lockingtest $(OUT)/lockingtest2
+ifneq ($(html),no)
+examples: $(OUT)/storytest
+endif
 
 $(OUT)/example: docs/examples/example.c $(MUPDF_LIB) $(THIRD_LIB)
 	$(LINK_CMD) $(CFLAGS) $(THIRD_LIBS)
