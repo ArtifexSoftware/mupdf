@@ -55,8 +55,6 @@ static const fz_locks_context locks =
 	lock,
 	unlock,
 	NULL,
-	NULL,
-	NULL,
 	NULL
 };
 
