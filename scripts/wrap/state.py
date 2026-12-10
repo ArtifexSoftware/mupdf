@@ -54,6 +54,12 @@ omit_fns_prefixes = [
         # different values with libclang vs cc.
         'fz_ckd_',
         ]
+
+omit_fns_suffixes = [
+        # Internal MupDF implementation fns.
+        '_imp',
+        ]
+
 omit_methods = []
 
 
@@ -94,6 +100,10 @@ class State:
         # we omit from the c++ bindings because of their prefix.
         self.functions_omit_prefix_cache = dict()
 
+        # Maps from <tu> to dict of fnname: cursor for all functions that
+        # we omit from the c++ bindings because of their suffix.
+        self.functions_omit_suffix_cache = dict()
+
         # Maps from <tu> to dict of dataname: cursor.
         self.global_data = dict()
 
@@ -111,6 +121,7 @@ class State:
         fns = dict()
         fns_omit = dict()
         fns_omit_prefix = dict()
+        fns_omit_suffix = dict()
         global_data = dict()
         enums = dict()
         structs = dict()
@@ -144,6 +155,11 @@ class State:
                             jlib.log1('{fnname=} matches {omit_fn_prefix=}.')
                             fns_omit_prefix[fnname] = cursor
                             break
+                    for omit_fns_suffix in omit_fns_suffixes:
+                        if fnname.endswith(omit_fns_suffix):
+                            jlib.log1('{fnname=} matches {omit_fns_suffix=}.')
+                            fns_omit_suffix[fnname] = cursor
+                            break
                     else:
                         fns[ fnname] = cursor
             if (cursor.kind == clang.cindex.CursorKind.VAR_DECL
@@ -154,6 +170,7 @@ class State:
         self.functions_cache[ tu] = fns
         self.functions_omit_cache[ tu] = fns_omit
         self.functions_omit_prefix_cache[ tu] = fns_omit_prefix
+        self.functions_omit_suffix_cache[ tu] = fns_omit_prefix
         self.global_data[ tu] = global_data
         self.enums[ tu] = enums
         self.structs[ tu] = structs
