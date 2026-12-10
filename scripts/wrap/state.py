@@ -170,7 +170,7 @@ class State:
         self.functions_cache[ tu] = fns
         self.functions_omit_cache[ tu] = fns_omit
         self.functions_omit_prefix_cache[ tu] = fns_omit_prefix
-        self.functions_omit_suffix_cache[ tu] = fns_omit_prefix
+        self.functions_omit_suffix_cache[ tu] = fns_omit_suffix
         self.global_data[ tu] = global_data
         self.enums[ tu] = enums
         self.structs[ tu] = structs
@@ -192,6 +192,8 @@ class State:
                 yield i
             if include_omits:
                 for i in self.functions_omit_cache[ tu].items():
+                    yield i
+                for i in self.functions_omit_suffix_cache[ tu].items():
                     yield i
         for fnname, cursor in getfns():
             verbose = state_.show_details( fnname)
