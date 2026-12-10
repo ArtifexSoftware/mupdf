@@ -126,20 +126,20 @@ typedef unsigned __int64 uint64_t;
 */
 
 #ifndef __STRICT_ANSI__
-#if defined(__APPLE__)
+	#if defined(__APPLE__)
+		#ifndef HAVE_SIGSETJMP
+			#define HAVE_SIGSETJMP 1
+		#endif
+	#elif defined(__unix)
+		#ifndef __EMSCRIPTEN__
+			#ifndef HAVE_SIGSETJMP
+				#define HAVE_SIGSETJMP 1
+			#endif
+		#endif
+	#endif
+#endif
 #ifndef HAVE_SIGSETJMP
-#define HAVE_SIGSETJMP 1
-#endif
-#elif defined(__unix)
-#ifndef __EMSCRIPTEN__
-#ifndef HAVE_SIGSETJMP
-#define HAVE_SIGSETJMP 1
-#endif
-#endif
-#endif
-#endif
-#ifndef HAVE_SIGSETJMP
-#define HAVE_SIGSETJMP 0
+	#define HAVE_SIGSETJMP 0
 #endif
 
 /**
