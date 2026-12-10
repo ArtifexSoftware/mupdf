@@ -1563,7 +1563,7 @@ def build( build_dirs, swig_command, args, vs_upgrade, make_command):
         compiler = os.environ['CXX']
         jlib.log(f'Setting compiler to {os.environ["CXX"]=}.')
     elif state.state_.macos:
-        compiler = 'c++ -std=c++14'
+        compiler = 'c++ -std=gnu++14'
         # Add extra flags for MacOS cross-compilation, where ARCHFLAGS can be
         # '-arch arm64'.
         #
@@ -2905,7 +2905,7 @@ def main2():
                         assert 0, f'Leaf must start with "shared-" or "fpic-": build_dirs.dir_so={build_dirs.dir_so}'
                     command = textwrap.dedent(f'''
                             c++
-                                {'-std=c++14' if state.state_.macos else ''}
+                                {'-std=gnu++14' if state.state_.macos else ''}
                                 -o {exe}
                                 -g
                                 {cpp_flags}
