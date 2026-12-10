@@ -314,11 +314,13 @@ fz_clone_context(fz_context *ctx)
 
 	fz_lock(ctx, FZ_LOCK_ALLOC);
 	ctx->master->context_count++;
-	fz_unlock(ctx, FZ_LOCK_ALLOC);
-	new_ctx->master = ctx->master;
 
 	/* First copy old context, including pointers to shared contexts */
+	/* Do this copy while locked to prevent thread sanitizer getting in
+	 * a tizzy over unprotected access to next_document_id. */
 	memcpy(new_ctx, ctx, sizeof (fz_context));
+
+	fz_unlock(ctx, FZ_LOCK_ALLOC);
 
 	/* Reset error context to initial state. */
 	fz_init_error_context(new_ctx);
