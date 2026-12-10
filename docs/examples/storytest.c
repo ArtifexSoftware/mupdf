@@ -1311,7 +1311,7 @@ int main(int argc, const char *argv[])
 	ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
 	if (ctx == NULL)
 	{
-		fprintf(stderr, "Failed to create context");
+		fprintf(stderr, "Failed to create context\n");
 		return 1;
 	}
 
