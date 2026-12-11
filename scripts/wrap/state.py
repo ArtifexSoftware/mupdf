@@ -146,22 +146,25 @@ class State:
                 fnname = cursor.spelling
                 if self.show_details( fnname):
                     jlib.log( 'Looking at {fnname=}')
+                omit = False
                 if fnname in omit_fns:
                     jlib.log1('{fnname=} is in omit_fns')
                     fns_omit[fnname] = cursor
-                else:
-                    for omit_fn_prefix in omit_fns_prefixes:
-                        if fnname.startswith(omit_fn_prefix):
-                            jlib.log1('{fnname=} matches {omit_fn_prefix=}.')
-                            fns_omit_prefix[fnname] = cursor
-                            break
-                    for omit_fns_suffix in omit_fns_suffixes:
-                        if fnname.endswith(omit_fns_suffix):
-                            jlib.log1('{fnname=} matches {omit_fns_suffix=}.')
-                            fns_omit_suffix[fnname] = cursor
-                            break
-                    else:
-                        fns[ fnname] = cursor
+                    omit = True
+                for omit_fn_prefix in omit_fns_prefixes:
+                    if fnname.startswith(omit_fn_prefix):
+                        jlib.log1('{fnname=} matches {omit_fn_prefix=}.')
+                        fns_omit_prefix[fnname] = cursor
+                        omit = True
+                        break
+                for omit_fns_suffix in omit_fns_suffixes:
+                    if fnname.endswith(omit_fns_suffix):
+                        jlib.log1('{fnname=} matches {omit_fns_suffix=}.')
+                        fns_omit_suffix[fnname] = cursor
+                        omit = True
+                        break
+                if not omit:
+                    fns[ fnname] = cursor
             if (cursor.kind == clang.cindex.CursorKind.VAR_DECL
                     and cursor.linkage == clang.cindex.LinkageKind.EXTERNAL
                     ):
