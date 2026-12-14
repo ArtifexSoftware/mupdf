@@ -99,7 +99,7 @@ fz_keep_storable(fz_context *ctx, const fz_storable *sc)
 	if (!s)
 		return s;
 
-	(void)Memento_checkIntPointerOrNull(s->refs);
+	(void)Memento_checkIntPointerOrNull(&s->refs);
 #ifdef FZ_HAS_ATOMICS
 	if (FZ_ATOMIC_READ(&s->refs) > 0)
 	{
