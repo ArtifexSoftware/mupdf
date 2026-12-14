@@ -3150,6 +3150,7 @@ def function_name_implies_kept_references( fnname):
     if fnname in (
             'pdf_page_write',
             'fz_decomp_image_from_stream',
+            'fz_scale_pixmap',
             ):
         return True
     for i in (
