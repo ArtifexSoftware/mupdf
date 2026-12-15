@@ -1836,12 +1836,12 @@ svg_run_text(fz_context *ctx, fz_device *dev, svg_document *doc, fz_xml *root, c
 	svg_text_path tp = { 0 };
 	fz_path *path = NULL;
 
-	fz_var(path);
-
 	char *x_att = fz_xml_att(root, "x");
 	char *y_att = fz_xml_att(root, "y");
 	char *dx_att = fz_xml_att(root, "dx");
 	char *dy_att = fz_xml_att(root, "dy");
+
+	fz_var(path);
 
 	svg_begin_state(ctx, &local_state, inherit_state);
 	fz_try(ctx)
