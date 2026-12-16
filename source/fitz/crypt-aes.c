@@ -285,6 +285,19 @@ int fz_aes_setkey_enc( aes_context *ctx, const uint8_t *key, int keysize )
 }
 
 /*
+ * Clear memory through a volatile pointer so that the compiler cannot
+ * remove the stores as dead (CWE-14), unlike a plain memset() of an
+ * object that is about to go out of scope.
+ */
+static void
+aes_wipe(void *v, size_t n)
+{
+	volatile unsigned char *p = v;
+	while (n--)
+		*p++ = 0;
+}
+
+/*
  * AES key schedule (decryption)
  */
 int fz_aes_setkey_dec(aes_context *ctx, const uint8_t *key, int keysize)
@@ -334,7 +347,12 @@ int fz_aes_setkey_dec(aes_context *ctx, const uint8_t *key, int keysize)
 	*RK++ = *SK++;
 	*RK = *SK;
 
-	memset( &cty, 0, sizeof( aes_context ) );
+	/* For security, we clear the cty structure to avoid the
+	 * possibility of information leakage. We can't do this using
+	 * memset, because several compilers are "smart" and optimise
+	 * it away. */
+	aes_wipe(&cty, sizeof(aes_context));
+
 	return 0;
 }
 
