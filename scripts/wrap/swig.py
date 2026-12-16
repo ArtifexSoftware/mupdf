@@ -417,6 +417,7 @@ def build_swig(
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
                                 << " DiagnosticCallback[" << m_description << "]() constructor."
+                                << " this=" << this
                                 << "\\n";
                     }}
                     #endif
@@ -446,6 +447,7 @@ def build_swig(
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
                                 << " DiagnosticCallback[" << m_description << "]::_print()"
+                                << " this=" << this
                                 << " called (no derived class?)" << " message: " << message
                                 << "\\n";
                     }}
@@ -467,9 +469,19 @@ def build_swig(
                 static void s_print( void* self0, const char* message)
                 {{
                     DiagnosticCallback* self = (DiagnosticCallback*) self0;
+                    if (g_mupdf_trace_director)
+                    {{
+                        std::cerr
+                                << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << " DiagnosticCallback::s_print()"
+                                << " self=" << self
+                                << " Before self->_print(message)"
+                                << " message=" << message
+                                << "\\n";
+                    }}
                     try
                     {{
-                        return self->_print( message);
+                        self->_print( message);
                     }}
                     catch (std::exception& e)
                     {{
@@ -480,8 +492,19 @@ def build_swig(
                         diagnostic. */
                         std::cerr
                                 << "DiagnosticCallback[" << self->m_description << "]::s_print()"
+                                << " self=" << self
                                 << " ignoring exception from _print(): "
                                 << e.what()
+                                << "\\n";
+                    }}
+                    if (g_mupdf_trace_director)
+                    {{
+                        std::cerr
+                                << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << " DiagnosticCallback::s_print()"
+                                << " self=" << self
+                                << " After self->_print(message)"
+                                << " message=" << message
                                 << "\\n";
                     }}
                 }}
@@ -1083,6 +1106,7 @@ def build_swig(
                 import os
                 import re
                 import sys
+                import threading
                 import traceback
 
                 def log( text):
@@ -1493,13 +1517,6 @@ def build_swig(
                 # that fnptrs can call Python code.
                 #
 
-                # We store DiagnosticCallbackPython instances in these
-                # globals to ensure they continue to exist after
-                # set_diagnostic_callback() returns.
-                #
-                set_warning_callback_s = None
-                set_error_callback_s = None
-
                 # Override set_error_callback().
                 class DiagnosticCallbackPython( DiagnosticCallback):
                     """
@@ -1545,13 +1562,18 @@ def build_swig(
                             assert 0, f'Unrecognised description={{description!r}}'
                         return None
 
+                # We need to keep DiagnosticCallbackPython instances alive
+                # after creating them, to allow warning/error callbacks from
+                # mupdf to python code. And we need a separate one per thread,
+                # so we use a threading.local().
+                #
+                _DiagnosticCallbackPython_instances = threading.local()
+
                 def fz_set_error_callback( printfn):
-                    global set_error_callback_s
-                    set_error_callback_s = set_diagnostic_callback( 'error', printfn)
+                    _DiagnosticCallbackPython_instances.error_callback = set_diagnostic_callback('error', printfn)
 
                 def fz_set_warning_callback( printfn):
-                    global set_warning_callback_s
-                    set_warning_callback_s = set_diagnostic_callback( 'warning', printfn)
+                    _DiagnosticCallbackPython_instances.warning_callback = set_diagnostic_callback('warning', printfn)
 
                 # Direct access to fz_pixmap samples.
                 def ll_fz_pixmap_samples_memoryview( pixmap):
