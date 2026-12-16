@@ -1694,6 +1694,9 @@ def make_internal_functions( namespace, out_h, out_cpp, refcheck_if, trace_if, l
             /** Internal use only. Returns `fz_context*` for use by current thread. */
             FZ_FUNCTION fz_context* {rename.internal('context_get')}();
 
+            /** Internal use only. Returns `(long long) internal_context_get()` for debugging. */
+            FZ_FUNCTION long long {rename.internal('context_get_value')}();
+
             /* Internal, do not call directly. */
             FZ_FUNCTION void {rename.internal('check_ndebug0')}(bool caller_ndebug_defined);
 
@@ -1900,7 +1903,7 @@ def make_internal_functions( namespace, out_h, out_cpp, refcheck_if, trace_if, l
                     //}}
                     //static fz_context* get_tls_context(void *)
                     //{{
-                        return {rename.internal("context_get")}();
+                    //    return {rename.internal("context_get")}();
                     //}}
 
                     '''),
@@ -2033,6 +2036,11 @@ def make_internal_functions( namespace, out_h, out_cpp, refcheck_if, trace_if, l
                 }}
             }}
 
+            FZ_FUNCTION long long {rename.internal("context_get_value")}()
+            {{
+                return (long long) {rename.internal("context_get")}();
+            }}
+
             FZ_FUNCTION void reinit_singlethreaded()
             {{
                 if (0)
@@ -2040,6 +2048,11 @@ def make_internal_functions( namespace, out_h, out_cpp, refcheck_if, trace_if, l
                     std::cerr << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << "(): Reinitialising as single-threaded.\\n";
                 }}
                 s_state.reinit( false /*multithreaded*/);
+            }}
+
+            FZ_FUNCTION bool {rename.internal("get_multithreaded")}()
+            {{
+                return s_state.m_multithreaded;
             }}
             ''')
 
@@ -6183,13 +6196,17 @@ def cpp_source(
         if has_to_string:
             generated.to_string_structnames.append( struct_name)
 
-    out_hs.functions.write( textwrap.dedent( '''
+    out_hs.functions.write( textwrap.dedent(f'''
             /** Reinitializes the MuPDF context for single-threaded use, which
             is slightly faster when calling code is single threaded.
 
             This should be called before any other use of MuPDF.
             */
             FZ_FUNCTION void reinit_singlethreaded();
+
+            /** Return true if we are multi-threaded, otherwise false.
+            */
+            FZ_FUNCTION bool {rename.internal("get_multithreaded")}();
             '''))
 
     if locking:
