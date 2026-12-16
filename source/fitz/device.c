@@ -967,7 +967,7 @@ fz_structure_to_string(fz_structure type)
 	case FZ_STRUCTURE_INDEX:
 		return "Index";
 	case FZ_STRUCTURE_NONSTRUCT:
-		return "NonDtruct";
+		return "NonStruct";
 	case FZ_STRUCTURE_PRIVATE:
 		return "Private";
 	/* Grouping elements (PDF 2.0 - Table 364) */
