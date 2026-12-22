@@ -401,6 +401,8 @@ def build_swig(
                 {rename.namespace_ll_fn('fz_convert_color')}(ss, sv, ds, &dv->v0, is, params);
             }}
 
+            #include <thread>
+
             /* SWIG- Director class to allow fz_set_warning_callback() and
             fz_set_error_callback() to be used with Python callbacks. Note that
             we rename print() to _print() to match what SWIG does. */
@@ -416,6 +418,7 @@ def build_swig(
                     {{
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << "[" << std::this_thread::get_id() << "]: "
                                 << " DiagnosticCallback[" << m_description << "]() constructor."
                                 << " this=" << this
                                 << "\\n";
@@ -446,6 +449,7 @@ def build_swig(
                     {{
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << "[" << std::this_thread::get_id() << "]: "
                                 << " DiagnosticCallback[" << m_description << "]::_print()"
                                 << " this=" << this
                                 << " called (no derived class?)" << " message: " << message
@@ -460,11 +464,26 @@ def build_swig(
                     {{
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << "[" << std::this_thread::get_id() << "]: "
                                 << " ~DiagnosticCallback[" << m_description << "]() destructor called"
                                 << " this=" << this
                                 << "\\n";
                     }}
                     #endif
+                    /* We need to reset the callback because we can be called
+                    before fz_drop_context(), and fz_drop_context() calls
+                    fz_flush_warnings() so might attempt to call us.
+
+                    Would like to call fz_flush_warnings() but callbacks to us
+                    while we are in our destructor seem... unwise. */
+                    if (m_description == "warning")
+                    {{
+                        mupdf::ll_fz_set_warning_callback(fz_default_warning_callback, nullptr);
+                    }}
+                    else if (m_description == "error")
+                    {{
+                        mupdf::ll_fz_set_error_callback(fz_default_error_callback, nullptr);
+                    }}
                 }}
                 static void s_print( void* self0, const char* message)
                 {{
@@ -473,6 +492,7 @@ def build_swig(
                     {{
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << "[" << std::this_thread::get_id() << "]: "
                                 << " DiagnosticCallback::s_print()"
                                 << " self=" << self
                                 << " Before self->_print(message)"
@@ -501,6 +521,7 @@ def build_swig(
                     {{
                         std::cerr
                                 << __FILE__ << ":" << __LINE__ << ":" << __FUNCTION__ << ":"
+                                << "[" << std::this_thread::get_id() << "]: "
                                 << " DiagnosticCallback::s_print()"
                                 << " self=" << self
                                 << " After self->_print(message)"
